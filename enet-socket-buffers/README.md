@@ -25,6 +25,7 @@ It needs Python 3 and nothing else.
 | `--hitch-ms` | `100` | How long the client stops polling each time; a comma-separated list sweeps |
 | `--hitch-every` | `1` | Seconds between client stalls |
 | `--repeats` | `1` | Runs per case |
+| `--no-throttle` | off | Hold ENet's packet throttle at full, so the sender never drops unreliable packets itself |
 
 Each case starts a fresh server and client on its own port, and the client starts only once the server prints that it is listening.
 During a stall of *h* ms at *r* payloads a second, about *r* × *h* / 1000 payloads arrive while the client isn't reading; once that many payloads outgrow the receive buffer, datagrams are dropped.
@@ -37,4 +38,5 @@ Run it from the Actions tab to pick the Godot version, payload sizes, or stall l
 
 The comparison that matters is across platforms at the same payload size.
 A payload that is delivered whole on macOS and Linux and lost on Windows points at the receive buffer, since the engine, the probe, and the loopback link are the same.
-Loopback has no loss of its own, so every drop is the receiving socket's.
+Loopback has no loss of its own, but ENet's packet throttle does: when it sees round-trip time rise during a long stall, the sender drops some unreliable packets on purpose.
+`--no-throttle` holds the throttle at full on both sides, so the drops left are the receiving socket's.

@@ -14,6 +14,7 @@ var drain := 3.0
 var hitch_ms := 100
 var hitch_every := 1.0
 var reliable := false
+var throttle := true
 
 var peer := ENetMultiplayerPeer.new()
 var connected_us := 0
@@ -54,6 +55,8 @@ func _initialize() -> void:
 				hitch_every = value.to_float()
 			"reliable":
 				reliable = value == "true"
+			"throttle":
+				throttle = value == "true"
 	Engine.max_fps = 120
 	if role == "server":
 		peer.set_bind_ip("127.0.0.1")
@@ -68,7 +71,14 @@ func _initialize() -> void:
 	peer.peer_connected.connect(_on_connected)
 
 
-func _on_connected(_id: int) -> void:
+func _on_connected(id: int) -> void:
+	# ENet drops unreliable packets at the sender when it sees round-trip time
+	# rise. A deceleration of 0 holds the throttle at full, so the only drops
+	# left are the receiving socket's.
+	if not throttle:
+		var enet := peer.get_peer(id)
+		if enet:
+			enet.throttle_configure(5000, 2, 0)
 	connected_us = Time.get_ticks_usec()
 	next_send_us = connected_us
 	next_hitch_us = connected_us + int(hitch_every * 1e6)
@@ -122,7 +132,7 @@ func _process(_delta: float) -> bool:
 
 
 func _finish() -> void:
-	var result := {"role": role, "size": size, "reliable": reliable}
+	var result := {"role": role, "size": size, "reliable": reliable, "throttle": throttle}
 	if role == "server":
 		result["sent"] = sent
 	else:

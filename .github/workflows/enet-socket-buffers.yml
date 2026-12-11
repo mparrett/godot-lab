@@ -21,6 +21,10 @@ on:
       repeats:
         description: Runs per case
         default: "1"
+      no_throttle:
+        description: Hold ENet's packet throttle at full
+        type: boolean
+        default: false
   push:
     paths:
       - "enet-socket-buffers/**"
@@ -69,6 +73,7 @@ jobs:
           --modes "${{ inputs.modes || 'unreliable,reliable' }}"
           --seconds "${{ inputs.seconds || '10' }}"
           --repeats "${{ inputs.repeats || '1' }}"
+          ${{ inputs.no_throttle && '--no-throttle' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

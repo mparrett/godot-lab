@@ -51,6 +51,7 @@ def run_case(godot, size, reliable, hitch_ms, args, port):
         f"--hitch-ms={hitch_ms}",
         f"--hitch-every={args.hitch_every}",
         f"--reliable={'true' if reliable else 'false'}",
+        f"--throttle={'false' if args.no_throttle else 'true'}",
     ]
     base = [godot, "--headless", "--path", str(HERE), "-s", "probe.gd", "--"]
     server_log = temp_log()
@@ -102,6 +103,7 @@ def main():
     p.add_argument("--seconds", type=float, default=10.0)
     p.add_argument("--hitch-ms", default="100", help="client stall per hitch, in ms; a comma-separated list sweeps")
     p.add_argument("--repeats", type=int, default=1)
+    p.add_argument("--no-throttle", action="store_true", help="hold ENet's packet throttle at full on both sides")
     p.add_argument("--hitch-every", type=float, default=1.0)
     p.add_argument("--port", type=int, default=27900)
     p.add_argument("--output", default=str(HERE / "results.json"))
@@ -118,6 +120,7 @@ def main():
         "seconds": args.seconds,
         "hitch_ms": args.hitch_ms,
         "repeats": args.repeats,
+        "throttle": not args.no_throttle,
         "hitch_every": args.hitch_every,
     }
     print(json.dumps(header))
@@ -131,6 +134,7 @@ def main():
                 for size in sizes:
                     row = run_case(args.godot, size, mode == "reliable", hitch, args, args.port + case % 50)
                     row["repeat"] = repeat
+                    row.setdefault("hitch_ms", hitch)
                     case += 1
                     print(json.dumps(row), flush=True)
                     rows.append(row)
@@ -140,6 +144,7 @@ def main():
         "",
         f"Default UDP buffers: receive {rcv:,} B, send {snd:,} B. "
         f"Server sends {args.rate:g}/s for {args.seconds:g} s; client stalls once every {args.hitch_every:g} s. "
+        f"ENet throttle {'off' if args.no_throttle else 'on'}. "
         f"{args.repeats} run(s) per cell; each cell is the mean delivered share, with the range when runs differ.",
     ]
     for mode in args.modes.split(","):
