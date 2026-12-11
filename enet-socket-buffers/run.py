@@ -11,6 +11,7 @@ import platform
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -46,17 +47,31 @@ def run_case(godot, size, reliable, args, port):
         f"--reliable={'true' if reliable else 'false'}",
     ]
     base = [godot, "--headless", "--path", str(HERE), "-s", "probe.gd", "--"]
-    server = subprocess.Popen(base + ["--role=server"] + common, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    time.sleep(1.0)
-    client = subprocess.Popen(base + ["--role=client"] + common, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    timeout = args.seconds + 30
-    try:
-        client_out, _ = client.communicate(timeout=timeout)
-        server_out, _ = server.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        client.kill()
-        server.kill()
-        return {"size": size, "reliable": reliable, "error": "timeout"}
+    server_log = Path(tempfile.mkstemp(suffix=".log")[1])
+    client_log = Path(tempfile.mkstemp(suffix=".log")[1])
+    with open(server_log, "w") as so, open(client_log, "w") as co:
+        server = subprocess.Popen(base + ["--role=server"] + common, stdout=so, stderr=subprocess.STDOUT)
+        # On Windows, a datagram sent before the server's socket exists can leave
+        # the client's socket reporting a reset, and the client never connects.
+        deadline = time.monotonic() + 30
+        while "LISTENING" not in server_log.read_text(errors="replace"):
+            if server.poll() is not None or time.monotonic() > deadline:
+                server.kill()
+                return {"size": size, "reliable": reliable, "error": "server never listened", "server_tail": server_log.read_text(errors="replace")[-1500:]}
+            time.sleep(0.1)
+        client = subprocess.Popen(base + ["--role=client"] + common, stdout=co, stderr=subprocess.STDOUT)
+        timeout = args.seconds + 30
+        try:
+            client.wait(timeout=timeout)
+            server.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            client.kill()
+            server.kill()
+            return {"size": size, "reliable": reliable, "error": "timeout"}
+    server_out = server_log.read_text(errors="replace")
+    client_out = client_log.read_text(errors="replace")
+    server_log.unlink()
+    client_log.unlink()
     s, c = result_line(server_out), result_line(client_out)
     if not s or not c or "error" in s or "error" in c:
         return {

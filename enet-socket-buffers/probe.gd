@@ -62,6 +62,8 @@ func _initialize() -> void:
 		_report({"error": "create failed: %d" % err})
 		quit(2)
 		return
+	if role == "server":
+		print("LISTENING %d" % port)
 	peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE
 	peer.peer_connected.connect(_on_connected)
 
