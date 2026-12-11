@@ -42,13 +42,13 @@ def result_line(text):
     return None
 
 
-def run_case(godot, size, reliable, args, port):
+def run_case(godot, size, reliable, hitch_ms, args, port):
     common = [
         f"--port={port}",
         f"--size={size}",
         f"--rate={args.rate}",
         f"--seconds={args.seconds}",
-        f"--hitch-ms={args.hitch_ms}",
+        f"--hitch-ms={hitch_ms}",
         f"--hitch-every={args.hitch_every}",
         f"--reliable={'true' if reliable else 'false'}",
     ]
@@ -87,6 +87,7 @@ def run_case(godot, size, reliable, args, port):
             "server_tail": server_out[-1500:],
             "client_tail": client_out[-1500:],
         }
+    c["hitch_ms"] = hitch_ms
     c["sent"] = s["sent"]
     c["delivered_pct"] = round(100.0 * c["received"] / max(1, s["sent"]), 1)
     return c
@@ -99,7 +100,8 @@ def main():
     p.add_argument("--modes", default="unreliable,reliable")
     p.add_argument("--rate", type=float, default=30.0)
     p.add_argument("--seconds", type=float, default=10.0)
-    p.add_argument("--hitch-ms", type=int, default=100)
+    p.add_argument("--hitch-ms", default="100", help="client stall per hitch, in ms; a comma-separated list sweeps")
+    p.add_argument("--repeats", type=int, default=1)
     p.add_argument("--hitch-every", type=float, default=1.0)
     p.add_argument("--port", type=int, default=27900)
     p.add_argument("--output", default=str(HERE / "results.json"))
@@ -115,33 +117,55 @@ def main():
         "rate": args.rate,
         "seconds": args.seconds,
         "hitch_ms": args.hitch_ms,
+        "repeats": args.repeats,
         "hitch_every": args.hitch_every,
     }
     print(json.dumps(header))
     rows = []
-    for mode in args.modes.split(","):
-        for i, size in enumerate(int(x) for x in args.sizes.split(",")):
-            row = run_case(args.godot, size, mode == "reliable", args, args.port + i)
-            print(json.dumps(row), flush=True)
-            rows.append(row)
+    sizes = [int(x) for x in args.sizes.split(",")]
+    hitches = [int(x) for x in args.hitch_ms.split(",")]
+    case = 0
+    for repeat in range(args.repeats):
+        for mode in args.modes.split(","):
+            for hitch in hitches:
+                for size in sizes:
+                    row = run_case(args.godot, size, mode == "reliable", hitch, args, args.port + case % 50)
+                    row["repeat"] = repeat
+                    case += 1
+                    print(json.dumps(row), flush=True)
+                    rows.append(row)
 
     lines = [
         f"### {header['os']}, {header['godot']}",
         "",
         f"Default UDP buffers: receive {rcv:,} B, send {snd:,} B. "
-        f"Server sends {args.rate:g}/s for {args.seconds:g} s; client stalls {args.hitch_ms} ms every {args.hitch_every:g} s.",
-        "",
-        "| Mode | Payload B | Sent | Received | Delivered | Longest gap ms | ENet packet loss |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        f"Server sends {args.rate:g}/s for {args.seconds:g} s; client stalls once every {args.hitch_every:g} s. "
+        f"{args.repeats} run(s) per cell; each cell is the mean delivered share, with the range when runs differ.",
     ]
-    for r in rows:
-        mode = "reliable" if r["reliable"] else "unreliable"
-        if "error" in r:
-            lines.append(f"| {mode} | {r['size']:,} | error: {r['error']} | | | | |")
-        else:
-            lines.append(
-                f"| {mode} | {r['size']:,} | {r['sent']} | {r['received']} | {r['delivered_pct']}% | {r['max_gap_ms']} | {r['packet_loss']} |"
-            )
+    for mode in args.modes.split(","):
+        lines += [
+            "",
+            f"**{mode}**",
+            "",
+            "| Stall ms | " + " | ".join(f"{x:,} B" for x in sizes) + " |",
+            "|---:|" + "---:|" * len(sizes),
+        ]
+        for hitch in hitches:
+            cells = []
+            for size in sizes:
+                group = [r for r in rows if r["size"] == size and r["hitch_ms"] == hitch and r["reliable"] == (mode == "reliable")]
+                ok = [r["delivered_pct"] for r in group if "error" not in r]
+                if not ok:
+                    cells.append("error")
+                    continue
+                mean = sum(ok) / len(ok)
+                cell = f"{mean:.1f}%"
+                if min(ok) != max(ok):
+                    cell += f" ({min(ok):g}–{max(ok):g})"
+                if len(ok) < len(group):
+                    cell += f", {len(group) - len(ok)} error"
+                cells.append(cell)
+            lines.append(f"| {hitch} | " + " | ".join(cells) + " |")
     table = "\n".join(lines) + "\n"
     print(table)
     if "GITHUB_STEP_SUMMARY" in os.environ:

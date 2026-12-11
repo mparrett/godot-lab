@@ -10,8 +10,17 @@ on:
         description: Payload sizes in bytes, comma-separated
         default: "30000,60000,90000,120000"
       hitch_ms:
-        description: Client stall per hitch, in ms
+        description: Client stall per hitch, in ms; a comma-separated list sweeps
         default: "100"
+      modes:
+        description: unreliable, reliable, or both, comma-separated
+        default: "unreliable,reliable"
+      seconds:
+        description: Sending time per case, in seconds
+        default: "10"
+      repeats:
+        description: Runs per case
+        default: "1"
   push:
     paths:
       - "enet-socket-buffers/**"
@@ -24,6 +33,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -52,7 +62,13 @@ jobs:
           if command -v unzip >/dev/null; then unzip -q godot.zip; else 7z x -bd godot.zip >/dev/null; fi
           echo "GODOT=$RUNNER_TEMP/godot/$bin" >> "$GITHUB_ENV"
       - name: Probe
-        run: python -u run.py --sizes "${{ inputs.sizes || '30000,60000,90000,120000' }}" --hitch-ms "${{ inputs.hitch_ms || '100' }}"
+        run: >-
+          python -u run.py
+          --sizes "${{ inputs.sizes || '30000,60000,90000,120000' }}"
+          --hitch-ms "${{ inputs.hitch_ms || '100' }}"
+          --modes "${{ inputs.modes || 'unreliable,reliable' }}"
+          --seconds "${{ inputs.seconds || '10' }}"
+          --repeats "${{ inputs.repeats || '1' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

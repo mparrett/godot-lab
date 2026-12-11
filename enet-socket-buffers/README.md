@@ -16,7 +16,18 @@ python run.py --godot /path/to/godot
 ```
 
 It needs Python 3 and nothing else.
-`--sizes`, `--modes`, `--rate`, `--seconds`, `--hitch-ms`, and `--hitch-every` change the case; `python run.py -h` lists them.
+| Flag | Default | Meaning |
+|---|---|---|
+| `--sizes` | `30000,60000,90000,120000` | Payload sizes in bytes, one case each |
+| `--modes` | `unreliable,reliable` | ENet transfer mode; reliable resends what the OS drops, so loss shows as delay, not as missing messages |
+| `--rate` | `30` | Payloads the server sends per second |
+| `--seconds` | `10` | How long the server sends; both sides then run 3 s more so late packets arrive |
+| `--hitch-ms` | `100` | How long the client stops polling each time; a comma-separated list sweeps |
+| `--hitch-every` | `1` | Seconds between client stalls |
+| `--repeats` | `1` | Runs per case |
+
+Each case starts a fresh server and client on its own port, and the client starts only once the server prints that it is listening.
+During a stall of *h* ms at *r* payloads a second, about *r* × *h* / 1000 payloads arrive while the client isn't reading; once that many payloads outgrow the receive buffer, datagrams are dropped.
 It prints the OS's default UDP buffer sizes, one JSON line per case, and a table, and writes `results.json`.
 
 The `enet-socket-buffers` workflow runs it on Windows, macOS, and Linux with an official Godot release, checked against the release's SHA-512 sums.
