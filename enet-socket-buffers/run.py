@@ -29,6 +29,12 @@ def default_udp_buffers():
         s.close()
 
 
+def temp_log():
+    fd, name = tempfile.mkstemp(suffix=".log")
+    os.close(fd)
+    return Path(name)
+
+
 def result_line(text):
     for line in text.splitlines():
         if line.startswith("RESULT "):
@@ -47,8 +53,8 @@ def run_case(godot, size, reliable, args, port):
         f"--reliable={'true' if reliable else 'false'}",
     ]
     base = [godot, "--headless", "--path", str(HERE), "-s", "probe.gd", "--"]
-    server_log = Path(tempfile.mkstemp(suffix=".log")[1])
-    client_log = Path(tempfile.mkstemp(suffix=".log")[1])
+    server_log = temp_log()
+    client_log = temp_log()
     with open(server_log, "w") as so, open(client_log, "w") as co:
         server = subprocess.Popen(base + ["--role=server"] + common, stdout=so, stderr=subprocess.STDOUT)
         # On Windows, a datagram sent before the server's socket exists can leave
