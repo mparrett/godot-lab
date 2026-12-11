@@ -21,6 +21,9 @@ on:
       repeats:
         description: Runs per case
         default: "1"
+      rcvbuf:
+        description: Default UDP receive buffer to set before probing, in bytes, on Linux and macOS (empty keeps the OS default)
+        default: ""
       no_throttle:
         description: Hold ENet's packet throttle at full
         type: boolean
@@ -65,6 +68,16 @@ jobs:
           test -n "$expected" && test "$expected" = "$actual"
           if command -v unzip >/dev/null; then unzip -q godot.zip; else 7z x -bd godot.zip >/dev/null; fi
           echo "GODOT=$RUNNER_TEMP/godot/$bin" >> "$GITHUB_ENV"
+      - name: Set the default UDP receive buffer
+        if: inputs.rcvbuf != '' && runner.os != 'Windows'
+        run: |
+          if [ "${{ runner.os }}" = Linux ]; then
+            # Linux reports and allots twice what a program asks for, so a
+            # default of 2N matches what a request for N would get.
+            sudo sysctl -w net.core.rmem_max=$(( ${{ inputs.rcvbuf }} * 2 )) net.core.rmem_default=$(( ${{ inputs.rcvbuf }} * 2 ))
+          else
+            sudo sysctl -w net.inet.udp.recvspace=${{ inputs.rcvbuf }}
+          fi
       - name: Probe
         run: >-
           python -u run.py

@@ -34,6 +34,10 @@ It prints the OS's default UDP buffer sizes, one JSON line per case, and a table
 The `enet-socket-buffers` workflow runs it on Windows, macOS, and Linux with an official Godot release, checked against the release's SHA-512 sums.
 Run it from the Actions tab to pick the Godot version, payload sizes, or stall length.
 
+Its `rcvbuf` input sets the system's default UDP receive buffer before probing, on Linux and macOS; Windows only reads that setting at boot.
+Because Godot ignores ENet's request, every ENet socket gets the system default, so setting the default to 256 KiB gives the stock engine the buffer ENet asks for.
+On Linux the default is set to twice the input, since Linux allots twice what a program requests.
+
 ## Reading the result
 
 The comparison that matters is across platforms at the same payload size.
