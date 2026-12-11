@@ -1,0 +1,61 @@
+name: enet-socket-buffers
+
+on:
+  workflow_dispatch:
+    inputs:
+      godot_version:
+        description: Godot release tag, without -stable
+        default: "4.7.2"
+      sizes:
+        description: Payload sizes in bytes, comma-separated
+        default: "30000,60000,90000,120000"
+      hitch_ms:
+        description: Client stall per hitch, in ms
+        default: "100"
+  push:
+    paths:
+      - "enet-socket-buffers/**"
+      - ".github/workflows/enet-socket-buffers.yml"
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: enet-socket-buffers
+    env:
+      GODOT_VERSION: ${{ inputs.godot_version || '4.7.2' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download Godot
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          case "${{ runner.os }}" in
+            Windows) asset="Godot_v${GODOT_VERSION}-stable_win64.exe.zip"; bin="Godot_v${GODOT_VERSION}-stable_win64_console.exe" ;;
+            macOS)   asset="Godot_v${GODOT_VERSION}-stable_macos.universal.zip"; bin="Godot.app/Contents/MacOS/Godot" ;;
+            Linux)   asset="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"; bin="Godot_v${GODOT_VERSION}-stable_linux.x86_64" ;;
+          esac
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          curl -fsSL -o godot.zip "$base/$asset"
+          curl -fsSL -o SHA512-SUMS.txt "$base/SHA512-SUMS.txt"
+          expected=$(grep " $asset\$" SHA512-SUMS.txt | cut -d' ' -f1)
+          actual=$(python -c "import hashlib,sys;print(hashlib.sha512(open('godot.zip','rb').read()).hexdigest())")
+          test -n "$expected" && test "$expected" = "$actual"
+          unzip -q godot.zip
+          echo "GODOT=$RUNNER_TEMP/godot/$bin" >> "$GITHUB_ENV"
+      - name: Probe
+        run: python -u run.py --sizes "${{ inputs.sizes || '30000,60000,90000,120000' }}" --hitch-ms "${{ inputs.hitch_ms || '100' }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.os }}
+          path: enet-socket-buffers/results.json
+          if-no-files-found: ignore
