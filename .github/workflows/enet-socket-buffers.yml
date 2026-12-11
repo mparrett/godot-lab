@@ -71,23 +71,33 @@ jobs:
           echo "GODOT=$RUNNER_TEMP/godot/$bin" >> "$GITHUB_ENV"
       - name: Set the default UDP receive buffer
         if: inputs.rcvbuf != '' && runner.os != 'Windows'
+        env:
+          RCVBUF: ${{ inputs.rcvbuf }}
         run: |
-          if [ "${{ runner.os }}" = Linux ]; then
+          [[ $RCVBUF =~ ^[0-9]+$ ]] || { echo "rcvbuf must be a number of bytes, got: $RCVBUF"; exit 1; }
+          if [ "$RUNNER_OS" = Linux ]; then
             # Linux reports and allots twice what a program asks for, so a
             # default of 2N matches what a request for N would get.
-            sudo sysctl -w net.core.rmem_max=$(( ${{ inputs.rcvbuf }} * 2 )) net.core.rmem_default=$(( ${{ inputs.rcvbuf }} * 2 ))
+            sudo sysctl -w net.core.rmem_max=$(( RCVBUF * 2 )) net.core.rmem_default=$(( RCVBUF * 2 ))
           else
-            sudo sysctl -w net.inet.udp.recvspace=${{ inputs.rcvbuf }}
+            sudo sysctl -w net.inet.udp.recvspace="$RCVBUF"
           fi
       - name: Probe
+        env:
+          SIZES: ${{ inputs.sizes || '30000,60000,90000,120000' }}
+          HITCH_MS: ${{ inputs.hitch_ms || '100' }}
+          MODES: ${{ inputs.modes || 'unreliable,reliable' }}
+          SECONDS_: ${{ inputs.seconds || '10' }}
+          REPEATS: ${{ inputs.repeats || '1' }}
+          NO_THROTTLE: ${{ inputs.no_throttle && '--no-throttle' || '' }}
         run: >-
           python -u run.py
-          --sizes "${{ inputs.sizes || '30000,60000,90000,120000' }}"
-          --hitch-ms "${{ inputs.hitch_ms || '100' }}"
-          --modes "${{ inputs.modes || 'unreliable,reliable' }}"
-          --seconds "${{ inputs.seconds || '10' }}"
-          --repeats "${{ inputs.repeats || '1' }}"
-          ${{ inputs.no_throttle && '--no-throttle' || '' }}
+          --sizes "$SIZES"
+          --hitch-ms "$HITCH_MS"
+          --modes "$MODES"
+          --seconds "$SECONDS_"
+          --repeats "$REPEATS"
+          $NO_THROTTLE
       - uses: actions/upload-artifact@v4
         if: always()
         with:

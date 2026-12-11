@@ -98,7 +98,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
     p.add_argument("--sizes", default="30000,60000,90000,120000")
-    p.add_argument("--modes", default="unreliable,reliable")
+    p.add_argument("--modes", default="unreliable,reliable", help="unreliable, reliable, or both, comma-separated")
     p.add_argument("--rate", type=float, default=30.0)
     p.add_argument("--seconds", type=float, default=10.0)
     p.add_argument("--hitch-ms", default="100", help="client stall per hitch, in ms; a comma-separated list sweeps")
@@ -108,6 +108,13 @@ def main():
     p.add_argument("--port", type=int, default=27900)
     p.add_argument("--output", default=str(HERE / "results.json"))
     args = p.parse_args()
+    modes = []
+    for m in (x.strip() for x in args.modes.split(",")):
+        for mode in ("unreliable", "reliable") if m == "both" else (m,):
+            if mode not in ("unreliable", "reliable"):
+                p.error(f"unknown mode {mode!r}; use unreliable, reliable, or both")
+            if mode not in modes:
+                modes.append(mode)
 
     version = subprocess.run([args.godot, "--headless", "--version"], capture_output=True, text=True).stdout.strip().splitlines()[-1]
     rcv, snd = default_udp_buffers()
@@ -129,7 +136,7 @@ def main():
     hitches = [int(x) for x in args.hitch_ms.split(",")]
     case = 0
     for repeat in range(args.repeats):
-        for mode in args.modes.split(","):
+        for mode in modes:
             for hitch in hitches:
                 for size in sizes:
                     row = run_case(args.godot, size, mode == "reliable", hitch, args, args.port + case % 50)
@@ -147,7 +154,7 @@ def main():
         f"ENet throttle {'off' if args.no_throttle else 'on'}. "
         f"{args.repeats} run(s) per cell; each cell is the mean delivered share, with the range when runs differ.",
     ]
-    for mode in args.modes.split(","):
+    for mode in modes:
         lines += [
             "",
             f"**{mode}**",
