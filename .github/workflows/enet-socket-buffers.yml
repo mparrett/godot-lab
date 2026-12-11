@@ -49,7 +49,7 @@ jobs:
           expected=$(grep " $asset\$" SHA512-SUMS.txt | cut -d' ' -f1)
           actual=$(python -c "import hashlib,sys;print(hashlib.sha512(open('godot.zip','rb').read()).hexdigest())")
           test -n "$expected" && test "$expected" = "$actual"
-          unzip -q godot.zip
+          if command -v unzip >/dev/null; then unzip -q godot.zip; else 7z x -bd godot.zip >/dev/null; fi
           echo "GODOT=$RUNNER_TEMP/godot/$bin" >> "$GITHUB_ENV"
       - name: Probe
         run: python -u run.py --sizes "${{ inputs.sizes || '30000,60000,90000,120000' }}" --hitch-ms "${{ inputs.hitch_ms || '100' }}"
