@@ -32,6 +32,7 @@ on:
     paths:
       - "enet-socket-buffers/**"
       - ".github/workflows/enet-socket-buffers.yml"
+      - "!**.md"
 
 jobs:
   probe:
