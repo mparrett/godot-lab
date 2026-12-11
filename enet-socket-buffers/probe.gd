@@ -55,6 +55,8 @@ func _initialize() -> void:
 			"reliable":
 				reliable = value == "true"
 	Engine.max_fps = 120
+	if role == "server":
+		peer.set_bind_ip("127.0.0.1")
 	var err := peer.create_server(port, 1) if role == "server" else peer.create_client("127.0.0.1", port)
 	if err != OK:
 		_report({"error": "create failed: %d" % err})
