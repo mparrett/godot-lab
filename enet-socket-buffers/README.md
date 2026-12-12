@@ -2,7 +2,7 @@
 
 ENet asks for 256 KiB UDP receive and send buffers (`ENET_HOST_RECEIVE_BUFFER_SIZE` and `ENET_HOST_SEND_BUFFER_SIZE`, set in `enet_host_create`).
 Godot's socket wrapper, `ENetUDP::set_option` in `thirdparty/enet/enet_godot.cpp`, handles only `NONBLOCK`, `BROADCAST`, and `REUSEADDR`, and returns -1 for `RCVBUF` and `SNDBUF`, so every ENet socket keeps the OS default.
-On desktop Windows that default is 64 KiB, on Windows Server 128 KiB, and on macOS and Linux several times larger.
+The defaults vary by machine. Measured in December 2026: 64 KiB on one Windows 11 desktop, 128 KiB on the Windows Server 2025 runner, about 208 KiB on the Ubuntu runner (as Linux reports it, 1 MiB on one image), and 768 KiB on macOS.
 
 This probe runs an ENet server and client as two headless processes on loopback.
 The server sends a payload at a fixed rate.
