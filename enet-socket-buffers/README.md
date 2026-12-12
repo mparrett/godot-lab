@@ -45,6 +45,6 @@ Compare runs on one OS with only `rcvbuf` changed: the engine, the probe, and th
 Comparing across OSes is weaker, since each runner differs in more than its buffer.
 
 Loopback has no loss of its own, but ENet's packet throttle does: when it sees round-trip time rise during a long stall, the sender drops some unreliable packets on purpose.
-`--no-throttle` holds the throttle at full on both sides, so the drops left are the receiving socket's.
+`--no-throttle` holds the throttle at full on both sides, which takes ENet's own dropping out of the comparison. The probe counts delivery; it doesn't attribute each missing message to a cause.
 
 [`RESULTS.md`](RESULTS.md) has a sweep of buffer sizes, stall lengths, and payload sizes on all three runner OSes, with a link to each run.

@@ -73,8 +73,8 @@ func _initialize() -> void:
 
 func _on_connected(id: int) -> void:
 	# ENet drops unreliable packets at the sender when it sees round-trip time
-	# rise. A deceleration of 0 holds the throttle at full, so the only drops
-	# left are the receiving socket's.
+	# rise. A deceleration of 0 holds the throttle at full, so that mechanism
+	# drops nothing.
 	if not throttle:
 		var enet := peer.get_peer(id)
 		if enet:
